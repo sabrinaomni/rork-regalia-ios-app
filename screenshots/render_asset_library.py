@@ -5,16 +5,19 @@ Outputs (screenshots/asset-library/):
   header/product-page-header.png   3840 x 1646  (21:9, key art in the 1646 x 661 safe area)
   search/search-results.png        3840 x 2560  (3:2, key art in the 2168 x 1030 safe area)
   *-safe-area-check.png            the same art with Apple's safe area outlined (do not upload)
+  retention/retention-message.png  3840 x 2160  retention message image (full size, opaque PNG)
 
 Specs: developer.apple.com/help/app-store-connect/reference/app-information/
 creative-assets-specifications (checked 25 Nov 2026).
 
-Run:  python3 screenshots/render_asset_library.py
+Run:  python3 screenshots/render_asset_library.py            (everything)
+      python3 screenshots/render_asset_library.py retention  (only the retention image)
 """
 from __future__ import annotations
 
 import math
 import random
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -330,6 +333,109 @@ def render_search() -> tuple[Path, Path]:
     return out, safe_check(img, SEARCH_SAFE, out.with_name("search-results-safe-area-check.png"))
 
 
+# ---------- retention message image (3840 x 2160) ----------
+
+EMBLEMS = ROOT / "retention" / "emblems"
+ARMOUR = [("belt", "Belt"), ("breastplate", "Breastplate"), ("sandals", "Sandals"), ("shield", "Shield"),
+          ("helmet", "Helmet"), ("sword", "Sword"), ("prayer", "Prayer")]  # app order, ArmourPiece.swift
+# Apple gives no safe area for this image; keep everything inside a 10% inset in case it is scaled or cropped.
+RETENTION_SAFE = (384, 216, 3840 - 384, 2160 - 216)
+
+
+# Per-piece fit (fraction of the disc) and tilt, so thin or wide objects read at the same weight.
+EMBLEM_FIT = {"belt": (0.80, 0), "sword": (0.68, -40)}
+
+
+def emblem_cutout(path: Path, size: int, angle: float = 0) -> Image.Image:
+    """The gold object from a generated emblem on a transparent canvas, fitted into size x size."""
+    src = Image.open(path).convert("RGB")
+    bg = src.getpixel((6, 6))
+    diff = ImageChops.difference(src, Image.new("RGB", src.size, bg)).convert("L")
+    mask = diff.point(lambda v: 0 if v < 14 else min(255, (v - 14) * 6)).filter(ImageFilter.GaussianBlur(1.2))
+    box = mask.point(lambda v: 255 if v > 60 else 0).getbbox() or (0, 0, *src.size)
+    obj, m = src.crop(box), mask.crop(box)
+    if angle:
+        obj = obj.rotate(angle, resample=Image.BICUBIC, expand=True)
+        m = m.rotate(angle, resample=Image.BICUBIC, expand=True)
+        b2 = m.getbbox()
+        if b2:
+            obj, m = obj.crop(b2), m.crop(b2)
+    k = size / max(obj.size)
+    ns = (max(1, round(obj.width * k)), max(1, round(obj.height * k)))
+    obj, m = obj.resize(ns, Image.LANCZOS), m.resize(ns, Image.LANCZOS)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    rgba = obj.convert("RGBA")
+    rgba.putalpha(m)
+    out.paste(rgba, ((size - ns[0]) // 2, (size - ns[1]) // 2), rgba)
+    return out
+
+
+def medallion(piece: str, d: int) -> Image.Image:
+    """A dark enamel disc with a double gold ring and the emblem inside. Returns RGBA with a soft halo pad."""
+    pad = round(d * 0.22)
+    S = d + pad * 2
+    out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    halo = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(halo).ellipse([pad, pad, pad + d, pad + d], fill=90)
+    halo = halo.filter(ImageFilter.GaussianBlur(pad * 0.45))
+    out.paste(Image.new("RGBA", (S, S), (*GOLD, 255)), (0, 0), halo)
+
+    # disc: radial navy, lighter at the top-left like the emblem lighting
+    disc = Image.new("RGB", (d, d))
+    px = disc.load()
+    for y in range(0, d, 2):
+        for x in range(0, d, 2):
+            t = min(1.0, math.hypot(x - d * 0.38, y - d * 0.32) / (d * 0.8))
+            c = tuple(round(a + (b - a) * t) for a, b in zip((24, 34, 74), (6, 9, 22)))
+            for dy in (0, 1):
+                for dx in (0, 1):
+                    if x + dx < d and y + dy < d:
+                        px[x + dx, y + dy] = c
+    out.paste(disc, (pad, pad), rounded_mask((d, d), d // 2))
+
+    fit, tilt = EMBLEM_FIT.get(piece, (0.66, 0))
+    em = emblem_cutout(EMBLEMS / f"{piece}.png", round(d * fit), tilt)
+    out.paste(em, (pad + (d - em.width) // 2, pad + (d - em.height) // 2), em)
+
+    dr = ImageDraw.Draw(out)
+    w1 = max(3, round(d * 0.014))
+    dr.ellipse([pad, pad, pad + d - 1, pad + d - 1], outline=(*GOLD, 255), width=w1)
+    inset = round(d * 0.045)
+    dr.ellipse([pad + inset, pad + inset, pad + d - 1 - inset, pad + d - 1 - inset],
+               outline=(*GOLD, 140), width=max(2, w1 // 2))
+    return out
+
+
+def render_retention() -> tuple[Path, Path]:
+    W, H = 3840, 2160
+    img = backdrop(W, H, [(0.5, 0.62, 0.42, 0.34), (0.5, 0.0, 0.3, 0.10)], seed=47)
+    rays(img, (0.5, -0.2), 7, 0.13, 1.25, 26)
+    d = ImageDraw.Draw(img)
+    cx = W / 2
+
+    tracked(d, (cx, 330), "REGALIA", font(64, "SemiBold"), GOLD, 26)
+    centered_lines(d, cx, 420, "Keep standing", font(230, "SemiBold"), CREAM, 1.0)
+    gold_rule(d, cx, 735, 260, 2.0)
+
+    disc, pitch, row_y = 340, 430, 1225
+    x0 = cx - pitch * (len(ARMOUR) - 1) / 2
+    lab = font(48, "SemiBold")
+    for i, (piece, label) in enumerate(ARMOUR):
+        mx = x0 + i * pitch
+        place(img, medallion(piece, disc), (mx, row_y))
+        tracked(ImageDraw.Draw(img), (mx, row_y + disc / 2 + 70), label.upper(), lab, GOLD_LIGHT, 5)
+
+    d = ImageDraw.Draw(img)
+    ref = "Ephesians 6"
+    f = font(78, "Medium", True)
+    d.text((cx - d.textlength(ref, font=f) / 2, 1700), ref, font=f, fill=MUTED)
+
+    out = OUT / "retention" / "retention-message.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    return out, safe_check(img, RETENTION_SAFE, out.with_name("retention-message-margin-check.png"))
+
+
 def safe_check(img: Image.Image, box, path: Path) -> Path:
     chk = img.copy()
     d = ImageDraw.Draw(chk)
@@ -341,10 +447,14 @@ def safe_check(img: Image.Image, box, path: Path) -> Path:
 
 def main() -> None:
     OUT.mkdir(exist_ok=True)
+    if sys.argv[1:] == ["retention"]:
+        for p in render_retention():
+            print(p.relative_to(ROOT), Image.open(p).size, Image.open(p).mode)
+        return
     for i, (slug, cap, head, sub) in enumerate(SLIDES):
         p = render_screenshot(slug, cap, head, sub, i)
         print(p.relative_to(ROOT), Image.open(p).size)
-    for p in (*render_header(), *render_search()):
+    for p in (*render_header(), *render_search(), *render_retention()):
         print(p.relative_to(ROOT), Image.open(p).size)
 
 
