@@ -1,10 +1,13 @@
 {
+  "$schema": "https://rork.com/schema/rork.json",
   "apps": [
     {
       "name": "Regalia",
       "path": "ios-regalia",
-      "framework": "swift"
+      "framework": "swift",
+      "settings": {
+        "displayName": "Regalia: Lock Apps & Focus"
+      }
     }
-  ],
-  "$schema": "https://rork.com/schema/rork.json"
+  ]
 }
