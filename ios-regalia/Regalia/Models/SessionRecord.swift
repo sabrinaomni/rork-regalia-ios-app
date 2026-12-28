@@ -18,6 +18,10 @@ nonisolated struct SessionRecord: Identifiable, Codable, Hashable, Sendable {
     var supportingVerses: [String: Verse]?
     var completedAt: Date?
     var minutesReclaimed: Int
+    /// Minutes spent in Abide stillness on this day.
+    var stillnessMinutes: Int?
+    /// Verse references practised in Hold the Word on this day.
+    var dwellVersesPractised: [String]?
 
     var isComplete: Bool { completedAt != nil }
 
@@ -40,7 +44,9 @@ nonisolated struct SessionRecord: Identifiable, Codable, Hashable, Sendable {
             prayer: nil,
             supportingVerses: nil,
             completedAt: nil,
-            minutesReclaimed: 0
+            minutesReclaimed: 0,
+            stillnessMinutes: nil,
+            dwellVersesPractised: nil
         )
     }
 

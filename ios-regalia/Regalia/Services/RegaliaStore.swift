@@ -33,6 +33,11 @@ final class RegaliaStore {
     /// Real-blocking and reminder settings.
     private(set) var guardPreferences: GuardPreferences
 
+    /// Local Abide stillness preferences, completed stillness sessions, and Hold the Word progress.
+    private(set) var stillnessPreferences: StillnessPreferences
+    private(set) var stillnessEntries: [StillnessEntry]
+    private(set) var verseMemory: [String: VerseMemoryProgress]
+
     static let weeklyUnlockAllowance = GuardBridge.weeklyPassAllowance
     static let unlockDuration: TimeInterval = TimeInterval(GuardBridge.passMinutes) * 60
     static let sessionMinutes = 8
@@ -48,6 +53,9 @@ final class RegaliaStore {
         static let usedMoodVerses = "regalia.usedMoodVerses"
         static let unlocks = "regalia.unlocks"
         static let guardPreferences = "regalia.guardPreferences"
+        static let stillnessPreferences = "regalia.stillnessPreferences"
+        static let stillnessEntries = "regalia.stillnessEntries"
+        static let verseMemory = "regalia.verseMemory"
     }
 
     init(defaults: UserDefaults = .standard) {
@@ -61,6 +69,12 @@ final class RegaliaStore {
         usedMoodVerseIDs = defaults.stringArray(forKey: Key.usedMoodVerses) ?? []
         guardPreferences = RegaliaStore.decode(GuardPreferences.self, from: defaults, key: Key.guardPreferences)
             ?? GuardPreferences()
+        stillnessPreferences = RegaliaStore.decode(StillnessPreferences.self, from: defaults, key: Key.stillnessPreferences)
+            ?? StillnessPreferences()
+        stillnessEntries = RegaliaStore.decode([StillnessEntry].self, from: defaults, key: Key.stillnessEntries)
+            ?? []
+        verseMemory = RegaliaStore.decode([String: VerseMemoryProgress].self, from: defaults, key: Key.verseMemory)
+            ?? [:]
 
         let legacyGrants = RegaliaStore.decode([Date].self, from: defaults, key: Key.unlocks) ?? []
         let sharedGrants = GuardBridge.passGrants
@@ -114,6 +128,27 @@ final class RegaliaStore {
 
     var minutesReclaimed: Int {
         records.reduce(0) { $0 + $1.minutesReclaimed }
+    }
+
+    var totalStillnessMinutes: Int {
+        stillnessEntries.reduce(0) { $0 + $1.minutes }
+    }
+
+    var todayStillnessMinutes: Int {
+        today.stillnessMinutes ?? 0
+    }
+
+    var versesHeldInHeartCount: Int {
+        verseMemory.values.filter(\.isHeldInHeart).count
+    }
+
+    var heldInHeartVerses: [ScriptureCatalogItem] {
+        let catalog = ScriptureLibrary.dwellCatalog(today: today)
+        let byID = Dictionary(uniqueKeysWithValues: catalog.map { ($0.id, $0) })
+        return verseMemory.values
+            .filter(\.isHeldInHeart)
+            .sorted { $0.lastPractisedAt > $1.lastPractisedAt }
+            .compactMap { byID[$0.id] }
     }
 
     var unlocksLeftThisWeek: Int {
@@ -174,6 +209,72 @@ final class RegaliaStore {
         guardPreferences = copy
         RegaliaStore.encode(copy, to: defaults, key: Key.guardPreferences)
         mirrorGuardState()
+    }
+
+    // MARK: - Abide & Hold the Word
+
+    func updateStillnessPreferences(_ mutate: (inout StillnessPreferences) -> Void) {
+        var copy = stillnessPreferences
+        mutate(&copy)
+        stillnessPreferences = copy
+        RegaliaStore.encode(copy, to: defaults, key: Key.stillnessPreferences)
+    }
+
+    func recordStillness(
+        minutes: Int,
+        anchorTitle: String,
+        verseReference: String,
+        soundscape: StillnessSoundscape
+    ) {
+        let clamped = max(1, minutes)
+        refreshForNewDayIfNeeded()
+        let entry = StillnessEntry(
+            minutes: clamped,
+            anchorTitle: anchorTitle,
+            verseReference: verseReference,
+            soundscape: soundscape
+        )
+        stillnessEntries.insert(entry, at: 0)
+        RegaliaStore.encode(stillnessEntries, to: defaults, key: Key.stillnessEntries)
+
+        today.stillnessMinutes = (today.stillnessMinutes ?? 0) + clamped
+        today.minutesReclaimed += clamped
+        commitToday()
+    }
+
+    func recordVersePractice(verse: Verse, stage: Int, heldInHeart: Bool) {
+        refreshForNewDayIfNeeded()
+        var current = verseMemory[verse.id] ?? VerseMemoryProgress(
+            id: verse.id,
+            practiceCount: 0,
+            highestStage: 0,
+            isHeldInHeart: false,
+            lastPractisedAt: Date()
+        )
+        current.practiceCount += 1
+        current.highestStage = max(current.highestStage, stage)
+        if heldInHeart {
+            current.isHeldInHeart = true
+        }
+        current.lastPractisedAt = Date()
+        verseMemory[verse.id] = current
+        RegaliaStore.encode(verseMemory, to: defaults, key: Key.verseMemory)
+
+        var practised = today.dwellVersesPractised ?? []
+        if !practised.contains(verse.reference) {
+            practised.append(verse.reference)
+            today.dwellVersesPractised = practised
+            commitToday()
+        }
+    }
+
+    func progress(for verseID: String) -> VerseMemoryProgress? {
+        verseMemory[verseID]
+    }
+
+    func resetVerseProgress(for verseID: String) {
+        verseMemory.removeValue(forKey: verseID)
+        RegaliaStore.encode(verseMemory, to: defaults, key: Key.verseMemory)
     }
 
     // MARK: - Daily flow

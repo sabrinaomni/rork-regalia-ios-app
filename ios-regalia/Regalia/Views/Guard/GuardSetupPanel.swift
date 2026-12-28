@@ -76,7 +76,7 @@ struct GuardSetupPanel: View {
             }
 
             if showsFootnote {
-                Text("Real blocking uses Apple's Screen Time. Apple has to approve app blocking for your developer account before it works on a physical iPhone — until then Regalia guards inside the app.")
+                Text("App blocking uses Apple's Screen Time on this iPhone. Until it's turned on, Regalia guards your chosen apps inside the app.")
                     .font(.caption)
                     .foregroundStyle(RegaliaTheme.steel)
                     .fixedSize(horizontal: false, vertical: true)

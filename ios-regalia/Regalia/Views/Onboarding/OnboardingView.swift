@@ -534,7 +534,7 @@ struct OnboardingView: View {
             .padding(18)
             .regaliaCard()
 
-            Text("Apple has to approve app blocking for your developer account before the lock works on a physical iPhone. Until then Regalia guards inside the app — everything else here works today.")
+            Text("You can turn on Screen Time app blocking in The Guard tab whenever you're ready. Until then, Regalia guards your chosen apps inside the app.")
                 .font(.caption)
                 .foregroundStyle(RegaliaTheme.steelBright)
                 .lineSpacing(1.5)

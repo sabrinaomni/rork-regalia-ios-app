@@ -6,6 +6,8 @@ struct SessionCompleteView: View {
     @Environment(RatingCoordinator.self) private var ratings
 
     let onDone: () -> Void
+    var onOpenAbide: (() -> Void)? = nil
+    var onOpenHoldTheWord: (() -> Void)? = nil
 
     @State private var appeared = false
     /// The gold star card, raised only when the rating rules allow it.
@@ -56,6 +58,46 @@ struct SessionCompleteView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 18)
                 .transition(.opacity.combined(with: .offset(y: 26)))
+            }
+
+            if !showRatingCard {
+                VStack(spacing: 10) {
+                    Text("STAY A LITTLE LONGER")
+                        .font(.caption2.weight(.semibold))
+                        .kerning(1.3)
+                        .foregroundStyle(RegaliaTheme.gold.opacity(0.85))
+
+                    HStack(spacing: 10) {
+                        Button {
+                            Haptics.tap()
+                            onOpenAbide?()
+                        } label: {
+                            Label("Abide", systemImage: "figure.mind.and.body")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(RegaliaTheme.bone)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .regaliaCard(cornerRadius: 16)
+                        }
+                        .buttonStyle(.regaliaPressable)
+
+                        Button {
+                            Haptics.tap()
+                            onOpenHoldTheWord?()
+                        } label: {
+                            Label("Hold the Word", systemImage: "book.closed.fill")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(RegaliaTheme.bone)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .regaliaCard(cornerRadius: 16)
+                        }
+                        .buttonStyle(.regaliaPressable)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .opacity(appeared ? 1 : 0)
             }
 
             Spacer(minLength: 12)

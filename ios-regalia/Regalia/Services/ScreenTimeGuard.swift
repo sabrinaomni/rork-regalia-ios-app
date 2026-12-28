@@ -318,7 +318,7 @@ final class ScreenTimeGuard {
         }
         switch familyError {
         case .unavailable:
-            return "This build can't use Screen Time yet — Apple has to approve app blocking for your developer account."
+            return "Screen Time isn't available on this device right now."
         case .authorizationCanceled, .authorizationConflict:
             return "Screen Time permission wasn't granted. You can turn it on any time."
         case .invalidAccountType:

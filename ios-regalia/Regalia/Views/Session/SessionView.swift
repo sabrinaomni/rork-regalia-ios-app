@@ -2,6 +2,9 @@ import SwiftUI
 
 /// The full-screen daily Regalia: 7 armour pieces, Renew Your Mind, Stand Firm.
 struct SessionView: View {
+    var onOpenAbide: (() -> Void)? = nil
+    var onOpenHoldTheWord: (() -> Void)? = nil
+
     @Environment(RegaliaStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
@@ -39,9 +42,17 @@ struct SessionView: View {
             RegaliaBackground(tint: RegaliaTheme.gold, bloomStrength: 0.26)
 
             if showCompletion {
-                SessionCompleteView {
-                    dismiss()
-                }
+                SessionCompleteView(
+                    onDone: { dismiss() },
+                    onOpenAbide: {
+                        onOpenAbide?()
+                        dismiss()
+                    },
+                    onOpenHoldTheWord: {
+                        onOpenHoldTheWord?()
+                        dismiss()
+                    }
+                )
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else {
                 sessionBody

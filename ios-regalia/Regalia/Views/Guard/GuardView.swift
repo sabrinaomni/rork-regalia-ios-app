@@ -116,7 +116,7 @@ struct GuardView: View {
                     Haptics.tap()
                     showApps = true
                 } label: {
-                    guardRow("Edit the demo tiles", value: "\(store.profile.guardedApps.count)")
+                    guardRow("Edit guarded apps", value: "\(store.profile.guardedApps.count)")
                 }
                 .buttonStyle(.plain)
 

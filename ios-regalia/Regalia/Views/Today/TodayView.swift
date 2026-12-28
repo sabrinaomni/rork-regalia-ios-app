@@ -8,6 +8,8 @@ struct TodayView: View {
 
     /// Opens the session from the root cover, shared with the tab bar's gold circle.
     let onOpenSession: () -> Void
+    let onOpenAbide: () -> Void
+    let onOpenHoldTheWord: () -> Void
 
     @State private var lockedTarget: LockTarget?
     @State private var pendingSessionFromLock = false
@@ -27,6 +29,7 @@ struct TodayView: View {
                     moodSection
                     verseSection
                     armourSection
+                    dwellSection
                     guardedSection
                 }
                 .padding(.horizontal, 20)
@@ -206,6 +209,96 @@ struct TodayView: View {
         }
         .padding(18)
         .regaliaCard()
+    }
+
+    private var dwellSection: some View {
+        VStack(alignment: .leading, spacing: RegaliaLayout.cardStack) {
+            Text("Stay a little longer")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(RegaliaTheme.bone)
+
+            HStack(spacing: 12) {
+                practiceCard(
+                    title: "Abide",
+                    subtitle: "Stillness & focus timer",
+                    symbol: "figure.mind.and.body",
+                    footer: abideFooter,
+                    action: onOpenAbide
+                )
+
+                practiceCard(
+                    title: "Hold the Word",
+                    subtitle: "Scripture dwell & memory",
+                    symbol: "book.closed.fill",
+                    footer: holdTheWordFooter,
+                    action: onOpenHoldTheWord
+                )
+            }
+        }
+    }
+
+    private func practiceCard(
+        title: String,
+        subtitle: String,
+        symbol: String,
+        footer: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            Haptics.tap()
+            action()
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 26, weight: .medium))
+                        .foregroundStyle(RegaliaTheme.gold)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(RegaliaTheme.steel)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title)
+                        .font(.system(size: 17, weight: .bold, design: .rounded))
+                        .foregroundStyle(RegaliaTheme.bone)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(RegaliaTheme.steelBright)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 4)
+
+                Text(footer)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(RegaliaTheme.bone.opacity(0.75))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity, minHeight: 146, alignment: .topLeading)
+            .padding(16)
+            .regaliaCard(cornerRadius: 20)
+        }
+        .buttonStyle(.regaliaPressable)
+    }
+
+    private var abideFooter: String {
+        if store.todayStillnessMinutes > 0 {
+            return "\(store.todayStillnessMinutes) min today"
+        }
+        let prefs = store.stillnessPreferences
+        return "\(prefs.durationMinutes) min · \(prefs.soundscape.title)"
+    }
+
+    private var holdTheWordFooter: String {
+        let count = store.versesHeldInHeartCount
+        if count == 0 { return "Start memorising" }
+        return "\(count) verse\(count == 1 ? "" : "s") in heart"
     }
 
     @ViewBuilder

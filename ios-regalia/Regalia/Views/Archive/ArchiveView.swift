@@ -31,6 +31,10 @@ struct ArchiveView: View {
                     }
                     .scrollIndicators(.hidden)
 
+                    if !store.heldInHeartVerses.isEmpty || store.totalStillnessMinutes > 0 {
+                        practiceSummaryCard
+                    }
+
                     if groupedRecords.isEmpty {
                         emptyState
                     } else {
@@ -65,6 +69,46 @@ struct ArchiveView: View {
             StatTile(value: "\(store.versesKept)", label: "Verses kept")
             StatTile(value: reclaimedLabel, label: "Reclaimed")
         }
+    }
+
+    private var practiceSummaryCard: some View {
+        HStack(spacing: 16) {
+            if store.totalStillnessMinutes > 0 {
+                HStack(spacing: 8) {
+                    Image(systemName: "figure.mind.and.body")
+                        .foregroundStyle(RegaliaTheme.gold)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(store.totalStillnessMinutes) min")
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                            .foregroundStyle(RegaliaTheme.bone)
+                        Text("Stillness kept")
+                            .font(.caption2)
+                            .foregroundStyle(RegaliaTheme.steelBright)
+                    }
+                }
+            }
+            if store.totalStillnessMinutes > 0 && !store.heldInHeartVerses.isEmpty {
+                Divider().frame(height: 28).overlay(RegaliaTheme.hairline)
+            }
+            if !store.heldInHeartVerses.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "book.closed.fill")
+                        .foregroundStyle(RegaliaTheme.gold)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(store.heldInHeartVerses.count)")
+                            .font(.subheadline.weight(.bold).monospacedDigit())
+                            .foregroundStyle(RegaliaTheme.bone)
+                        Text("Held in heart")
+                            .font(.caption2)
+                            .foregroundStyle(RegaliaTheme.steelBright)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .regaliaCard(cornerRadius: 18)
     }
 
     private var reclaimedLabel: String {
@@ -283,6 +327,30 @@ private struct ArchiveDetailView: View {
                         if !record.handedOver.isEmpty {
                             sectionCard(title: "Handed over") {
                                 Text(record.handedOver)
+                                    .font(.callout)
+                                    .foregroundStyle(RegaliaTheme.bone)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(14)
+                                    .regaliaCard(cornerRadius: 16)
+                            }
+                        }
+                        if let mins = record.stillnessMinutes, mins > 0 {
+                            sectionCard(title: "Abide stillness") {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "figure.mind.and.body")
+                                        .foregroundStyle(RegaliaTheme.gold)
+                                    Text("\(mins) minute\(mins == 1 ? "" : "s") spent in quiet stillness")
+                                        .font(.callout)
+                                        .foregroundStyle(RegaliaTheme.bone)
+                                    Spacer()
+                                }
+                                .padding(14)
+                                .regaliaCard(cornerRadius: 16)
+                            }
+                        }
+                        if let practised = record.dwellVersesPractised, !practised.isEmpty {
+                            sectionCard(title: "Held in the Word") {
+                                Text(practised.joined(separator: " · "))
                                     .font(.callout)
                                     .foregroundStyle(RegaliaTheme.bone)
                                     .frame(maxWidth: .infinity, alignment: .leading)

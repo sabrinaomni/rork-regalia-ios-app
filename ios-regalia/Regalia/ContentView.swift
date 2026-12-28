@@ -17,6 +17,14 @@ struct ContentView: View {
 
     @State private var selection: Int = 0
     @State private var showSession = false
+    @State private var showAbide = false
+    @State private var showHoldTheWord = false
+    @State private var pendingAfterSession: PostSessionDestination?
+
+    private enum PostSessionDestination {
+        case abide
+        case holdTheWord
+    }
     /// Each tab remembers its own collapsed state, so switching tabs never
     /// collapses a screen that is sitting at its top.
     @State private var collapsedTabs: [Int: Bool] = [:]
@@ -110,7 +118,11 @@ struct ContentView: View {
     private var tabs: some View {
         ZStack {
             tabPage(0) {
-                TodayView(onOpenSession: openSession)
+                TodayView(
+                    onOpenSession: openSession,
+                    onOpenAbide: { showAbide = true },
+                    onOpenHoldTheWord: { showHoldTheWord = true }
+                )
             }
             tabPage(1) {
                 ArchiveView()
@@ -134,8 +146,28 @@ struct ContentView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 8)
         }
-        .fullScreenCover(isPresented: $showSession) {
-            SessionView()
+        .fullScreenCover(isPresented: $showSession, onDismiss: {
+            guard let next = pendingAfterSession else { return }
+            pendingAfterSession = nil
+            switch next {
+            case .abide: showAbide = true
+            case .holdTheWord: showHoldTheWord = true
+            }
+        }) {
+            SessionView(
+                onOpenAbide: {
+                    pendingAfterSession = .abide
+                },
+                onOpenHoldTheWord: {
+                    pendingAfterSession = .holdTheWord
+                }
+            )
+        }
+        .fullScreenCover(isPresented: $showAbide) {
+            AbideView()
+        }
+        .fullScreenCover(isPresented: $showHoldTheWord) {
+            HoldTheWordView()
         }
     }
 

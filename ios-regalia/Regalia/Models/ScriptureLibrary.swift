@@ -255,11 +255,70 @@ nonisolated enum ScriptureLibrary {
         ]
     ]
 
+    // MARK: - Stillness & dwell verses
+
+    nonisolated static let stillness: [Verse] = [
+        Verse(id: "still-ps46-10", text: "Be still, and know that I am God.", reference: "Psalm 46:10"),
+        Verse(id: "still-ps62-1", text: "Truly my soul finds rest in God; my salvation comes from him.", reference: "Psalm 62:1"),
+        Verse(id: "still-isa30-15", text: "In repentance and rest is your salvation, in quietness and trust is your strength.", reference: "Isaiah 30:15"),
+        Verse(id: "still-ps23-2", text: "He makes me lie down in green pastures, he leads me beside quiet waters, he refreshes my soul.", reference: "Psalm 23:2-3"),
+        Verse(id: "still-lam3-25", text: "The Lord is good to those whose hope is in him, to the one who seeks him.", reference: "Lamentations 3:25"),
+        Verse(id: "still-ps131-2", text: "I have calmed and quieted myself, I am like a weaned child with its mother.", reference: "Psalm 131:2")
+    ]
+
     /// The supporting verse behind a piece for the given day — rotates through the
     /// piece's verse pool so the same seven steps feel new across the week.
     nonisolated static func supportingVerse(for piece: ArmourPiece, on date: Date) -> Verse? {
         guard let pool = supportingVerses[piece], !pool.isEmpty else { return nil }
         let day = Calendar.current.ordinality(of: .day, in: .year, for: date) ?? 1
         return pool[(day - 1) % pool.count]
+    }
+
+    /// Deduplicated catalog of all bundled NIV verses for Hold the Word and Abide.
+    nonisolated static func dwellCatalog(today: SessionRecord) -> [ScriptureCatalogItem] {
+        var seen = Set<String>()
+        var items: [ScriptureCatalogItem] = []
+
+        func append(_ verse: Verse, category: String, tag: String) {
+            guard seen.insert(verse.id).inserted else { return }
+            items.append(ScriptureCatalogItem(verse: verse, category: category, tag: tag))
+        }
+
+        if let dailyVerse = today.dailyVerse {
+            append(dailyVerse, category: "Today", tag: "Today's Verse")
+        }
+        if let moodVerse = today.moodVerse {
+            append(moodVerse, category: "Today", tag: today.mood?.label ?? "Mood Scripture")
+        }
+        if let temptationVerse = today.temptationVerse {
+            append(temptationVerse, category: "Today", tag: "Against Temptation")
+        }
+
+        for verse in stillness {
+            append(verse, category: "Stillness", tag: "Abide")
+        }
+
+        for piece in ArmourPiece.allCases {
+            append(piece.verse, category: "Armour of God", tag: piece.title)
+            for supporting in supportingVerses[piece] ?? [] {
+                append(supporting, category: "Armour of God", tag: piece.title)
+            }
+        }
+
+        for verse in daily {
+            append(verse, category: "Identity", tag: "Daily Identity")
+        }
+
+        for mood in Mood.allCases {
+            for verse in verses(for: mood) {
+                append(verse, category: "For the Heart", tag: mood.label)
+            }
+        }
+
+        for verse in temptation {
+            append(verse, category: "Against Temptation", tag: "Stand Firm")
+        }
+
+        return items
     }
 }
