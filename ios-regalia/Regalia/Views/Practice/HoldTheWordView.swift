@@ -65,7 +65,7 @@ struct HoldTheWordView: View {
                     .padding(.top, 10)
 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 16) {
                         verseCard
                         statusPill
 
@@ -84,13 +84,14 @@ struct HoldTheWordView: View {
                         }
                     }
                     .padding(.horizontal, 20)
-                    .padding(.top, 18)
+                    .padding(.top, 16)
                     .padding(.bottom, 24)
                 }
                 .scrollIndicators(.hidden)
 
                 bottomActions
                     .padding(.horizontal, 20)
+                    .padding(.top, 8)
                     .padding(.bottom, 18)
             }
         }
@@ -208,7 +209,7 @@ struct HoldTheWordView: View {
     // MARK: - Verse card
 
     private var verseCard: some View {
-        VStack(spacing: 22) {
+        VStack(alignment: .leading, spacing: 20) {
             Group {
                 switch mode {
                 case .read:
@@ -219,11 +220,15 @@ struct HoldTheWordView: View {
                     firstLettersContent
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 148, alignment: .leading)
 
-            VStack(spacing: 12) {
+            Rectangle()
+                .fill(RegaliaTheme.hairline)
+                .frame(height: 1)
+
+            VStack(spacing: 11) {
                 Text(item.verse.creditedReference)
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(RegaliaTheme.steelBright)
 
                 // Three mastery / stage dots
@@ -238,7 +243,7 @@ struct HoldTheWordView: View {
                                     lineWidth: 1.5
                                 )
                             )
-                            .frame(width: 11, height: 11)
+                            .frame(width: 10, height: 10)
                     }
                 }
 
@@ -247,9 +252,11 @@ struct HoldTheWordView: View {
                     .foregroundStyle(RegaliaTheme.steelBright)
                     .multilineTextAlignment(.center)
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(.horizontal, 22)
-        .padding(.vertical, 26)
+        .padding(.top, 26)
+        .padding(.bottom, 22)
         .regaliaCard(cornerRadius: 24, highlighted: true)
     }
 
@@ -264,8 +271,8 @@ struct HoldTheWordView: View {
                     }
                 } label: {
                     Text(phrase)
-                        .font(.system(size: 24, design: .serif))
-                        .foregroundStyle(isFocused ? RegaliaTheme.bone : RegaliaTheme.steel.opacity(0.45))
+                        .font(.system(size: 22, design: .serif))
+                        .foregroundStyle(isFocused ? RegaliaTheme.bone : RegaliaTheme.steel.opacity(0.42))
                         .lineSpacing(6)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -276,88 +283,144 @@ struct HoldTheWordView: View {
     }
 
     private var fadeContent: some View {
-        VerseWordFlowLayout(horizontalSpacing: 7, verticalSpacing: 12) {
+        VerseWordFlowLayout(horizontalSpacing: 7, verticalSpacing: 10) {
             ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                 let hidden = isWordHiddenInFade(index: index, word: word)
                 let peeking = peekedIndices.contains(index)
 
-                if hidden && !peeking {
+                if hidden {
                     Button {
                         peekWord(at: index)
                     } label: {
-                        Text(blankPlaceholder(for: word))
-                            .font(.system(size: 23, design: .serif))
-                            .foregroundStyle(.clear)
-                            .overlay(alignment: .bottom) {
-                                Rectangle()
-                                    .fill(RegaliaTheme.gold.opacity(0.85))
-                                    .frame(height: 1.8)
-                                    .offset(y: -2)
-                            }
+                        fadeWordToken(for: word, peeking: peeking)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Hidden word, tap to peek")
+                    .accessibilityLabel(peeking ? word : "Hidden word, tap to peek")
                 } else {
                     Text(word)
-                        .font(.system(size: 23, design: .serif))
-                        .foregroundStyle(peeking ? RegaliaTheme.gold : RegaliaTheme.bone)
-                        .animation(.easeInOut(duration: 0.2), value: peeking)
+                        .font(.system(size: 22, design: .serif))
+                        .foregroundStyle(RegaliaTheme.bone)
+                        .padding(.vertical, 3)
                 }
             }
         }
     }
 
     private var firstLettersContent: some View {
-        VerseWordFlowLayout(horizontalSpacing: 7, verticalSpacing: 12) {
+        VerseWordFlowLayout(horizontalSpacing: 7, verticalSpacing: 10) {
             ForEach(Array(words.enumerated()), id: \.offset) { index, word in
                 let peeking = peekedIndices.contains(index)
 
                 Button {
                     peekWord(at: index)
                 } label: {
-                    if peeking {
-                        Text(word)
-                            .font(.system(size: 23, design: .serif))
-                            .foregroundStyle(RegaliaTheme.gold)
-                    } else {
-                        firstLetterToken(for: word)
-                    }
+                    firstLetterToken(for: word, peeking: peeking)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("First letter cue, tap to peek")
+                .accessibilityLabel(peeking ? word : "First letter cue, tap to peek")
             }
         }
     }
 
-    private func firstLetterToken(for word: String) -> some View {
-        let leadingPunct = String(word.prefix { !$0.isLetter && !$0.isNumber })
-        let rest = word.dropFirst(leadingPunct.count)
-        let trailingPunct = String(rest.reversed().prefix { !$0.isLetter && !$0.isNumber }.reversed())
-        let core = String(rest.dropLast(trailingPunct.count))
-        let firstChar = core.first.map(String.init) ?? ""
-        let hiddenCount = max(0, core.count - 1)
+    private struct WordParts {
+        let leading: String
+        let core: String
+        let trailing: String
+    }
 
-        return HStack(alignment: .firstTextBaseline, spacing: 1) {
-            Text(leadingPunct + firstChar)
-                .font(.system(size: 23, design: .serif))
-                .foregroundStyle(RegaliaTheme.bone)
-            if hiddenCount > 0 {
-                Text(String(repeating: "n", count: min(hiddenCount, 7)))
-                    .font(.system(size: 20, design: .serif))
-                    .foregroundStyle(.clear)
-                    .overlay(alignment: .bottom) {
-                        Rectangle()
-                            .fill(RegaliaTheme.gold.opacity(0.65))
-                            .frame(height: 1.5)
+    private func splitWord(_ word: String) -> WordParts {
+        let leading = String(word.prefix { !$0.isLetter && !$0.isNumber })
+        let afterLeading = word.dropFirst(leading.count)
+        let trailing = String(afterLeading.reversed().prefix { !$0.isLetter && !$0.isNumber }.reversed())
+        let core = String(afterLeading.dropLast(trailing.count))
+        return WordParts(leading: leading, core: core, trailing: trailing)
+    }
+
+    /// Renders a faded word sized to the exact intrinsic width of its underlying word
+    /// so tapping to peek reveals it in place with zero layout shift.
+    private func fadeWordToken(for word: String, peeking: Bool) -> some View {
+        let parts = splitWord(word)
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if !parts.leading.isEmpty {
+                Text(parts.leading)
+                    .foregroundStyle(RegaliaTheme.bone)
+            }
+            Text(parts.core.isEmpty ? word : parts.core)
+                .foregroundStyle(RegaliaTheme.gold)
+                .opacity(peeking ? 1 : 0)
+                .background {
+                    if peeking {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(RegaliaTheme.gold.opacity(0.16))
+                            .padding(.horizontal, -4)
+                            .padding(.vertical, -1)
+                    }
+                }
+                .overlay(alignment: .bottom) {
+                    if !peeking {
+                        Capsule()
+                            .fill(RegaliaTheme.gold.opacity(0.85))
+                            .frame(height: 2)
                             .offset(y: -2)
                     }
-            }
-            if !trailingPunct.isEmpty {
-                Text(trailingPunct)
-                    .font(.system(size: 23, design: .serif))
+                }
+            if !parts.trailing.isEmpty {
+                Text(parts.trailing)
                     .foregroundStyle(RegaliaTheme.bone)
             }
         }
+        .font(.system(size: 22, design: .serif))
+        .padding(.vertical, 3)
+        .contentShape(Rectangle())
+        .animation(.easeInOut(duration: 0.18), value: peeking)
+    }
+
+    /// Renders a first-letter recall cue sized to the exact intrinsic width of the real word
+    /// so tapping to peek reveals the rest of the word in place with zero layout shift.
+    private func firstLetterToken(for word: String, peeking: Bool) -> some View {
+        let parts = splitWord(word)
+        let firstChar = parts.core.first.map(String.init) ?? ""
+        let remainder = parts.core.count > 1 ? String(parts.core.dropFirst()) : ""
+
+        return HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if !parts.leading.isEmpty {
+                Text(parts.leading)
+                    .foregroundStyle(RegaliaTheme.bone)
+            }
+            if !firstChar.isEmpty {
+                Text(firstChar)
+                    .foregroundStyle(peeking ? RegaliaTheme.gold : RegaliaTheme.bone)
+            }
+            if !remainder.isEmpty {
+                Text(remainder)
+                    .foregroundStyle(RegaliaTheme.gold)
+                    .opacity(peeking ? 1 : 0)
+                    .overlay(alignment: .bottom) {
+                        if !peeking {
+                            Capsule()
+                                .fill(RegaliaTheme.gold.opacity(0.65))
+                                .frame(height: 1.75)
+                                .offset(y: -2)
+                        }
+                    }
+            }
+            if !parts.trailing.isEmpty {
+                Text(parts.trailing)
+                    .foregroundStyle(RegaliaTheme.bone)
+            }
+        }
+        .font(.system(size: 22, design: .serif))
+        .padding(.vertical, 3)
+        .background {
+            if peeking {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(RegaliaTheme.gold.opacity(0.16))
+                    .padding(.horizontal, -4)
+                    .padding(.vertical, 1)
+            }
+        }
+        .contentShape(Rectangle())
+        .animation(.easeInOut(duration: 0.18), value: peeking)
     }
 
     // MARK: - Status pill & bottom actions
@@ -489,11 +552,6 @@ struct HoldTheWordView: View {
         }
     }
 
-    private func blankPlaceholder(for word: String) -> String {
-        let len = max(3, min(word.count, 10))
-        return String(repeating: "n", count: len)
-    }
-
     private func peekWord(at index: Int) {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.6)
         peekedDuringAttempt = true
@@ -566,46 +624,83 @@ struct HoldTheWordView: View {
     }
 }
 
-/// Wrapping flow layout so faded blanks and first-letter tokens flow naturally
-/// like prose while staying individually tappable.
+/// Wrapping flow layout that measures and places word tokens across the full
+/// available width using one shared row-breaking pass, preventing narrow-column
+/// collapse and vertical overflow.
 private struct VerseWordFlowLayout: Layout {
     var horizontalSpacing: CGFloat = 7
     var verticalSpacing: CGFloat = 10
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let maxWidth = proposal.width ?? .infinity
+    private struct Placement {
+        let index: Int
+        let origin: CGPoint
+        let size: CGSize
+    }
+
+    private func computeLayout(maxWidth: CGFloat, subviews: Subviews) -> (placements: [Placement], totalHeight: CGFloat, widestRow: CGFloat) {
+        let limit = maxWidth.isFinite && maxWidth > 0 ? maxWidth : .greatestFiniteMagnitude
+        var placements: [Placement] = []
+        placements.reserveCapacity(subviews.count)
+
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
+        var widestRow: CGFloat = 0
 
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > 0 && x + size.width > maxWidth {
+        for (index, subview) in subviews.enumerated() {
+            let measured = subview.sizeThatFits(.unspecified)
+            let itemWidth = min(measured.width, limit)
+            let itemSize = CGSize(width: itemWidth, height: measured.height)
+
+            if x > 0 && x + itemWidth > limit {
+                widestRow = max(widestRow, x - horizontalSpacing)
                 x = 0
                 y += rowHeight + verticalSpacing
                 rowHeight = 0
             }
-            x += size.width + horizontalSpacing
-            rowHeight = max(rowHeight, size.height)
+
+            placements.append(Placement(index: index, origin: CGPoint(x: x, y: y), size: itemSize))
+            x += itemWidth + horizontalSpacing
+            rowHeight = max(rowHeight, itemSize.height)
         }
-        return CGSize(width: min(maxWidth, x), height: y + rowHeight)
+
+        if x > 0 {
+            widestRow = max(widestRow, x - horizontalSpacing)
+        }
+        let totalHeight = subviews.isEmpty ? 0 : y + rowHeight
+        return (placements, totalHeight, widestRow)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let proposedWidth = proposal.width
+        let maxWidth: CGFloat
+        if let proposedWidth, proposedWidth.isFinite, proposedWidth > 0 {
+            maxWidth = proposedWidth
+        } else {
+            maxWidth = .greatestFiniteMagnitude
+        }
+
+        let result = computeLayout(maxWidth: maxWidth, subviews: subviews)
+        let finalWidth: CGFloat
+        if let proposedWidth, proposedWidth.isFinite, proposedWidth > 0 {
+            finalWidth = proposedWidth
+        } else {
+            finalWidth = result.widestRow
+        }
+        return CGSize(width: finalWidth, height: result.totalHeight)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX
-        var y = bounds.minY
-        var rowHeight: CGFloat = 0
-
-        for view in subviews {
-            let size = view.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + size.width > bounds.maxX {
-                x = bounds.minX
-                y += rowHeight + verticalSpacing
-                rowHeight = 0
-            }
-            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-            x += size.width + horizontalSpacing
-            rowHeight = max(rowHeight, size.height)
+        let result = computeLayout(maxWidth: bounds.width, subviews: subviews)
+        for placement in result.placements {
+            let origin = CGPoint(
+                x: bounds.minX + placement.origin.x,
+                y: bounds.minY + placement.origin.y
+            )
+            subviews[placement.index].place(
+                at: origin,
+                proposal: ProposedViewSize(placement.size)
+            )
         }
     }
 }
